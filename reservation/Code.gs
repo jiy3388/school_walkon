@@ -55,7 +55,8 @@ var CONFIG = {
 function doGet() {
   return HtmlService.createHtmlOutputFromFile('Index')
     .setTitle('체육관·무용실 예약')
-    .addMetaTag('viewport', 'width=device-width, initial-scale=1');
+    .addMetaTag('viewport', 'width=device-width, initial-scale=1')
+    .setXFrameOptionsMode(HtmlService.XFrameOptionsMode.ALLOWALL); // 구글 사이트 등에 삽입(embed)할 수 있게 허용
 }
 
 // ===== 시간 유틸 (한국시간 기준, 문자열 비교) =====
