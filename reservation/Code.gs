@@ -21,6 +21,7 @@ var CONFIG = {
     4: ['12:00', '15:00'],
     5: ['12:00', '15:00']
   },
+  closeFrom: '2026-12-23',    // 이 날짜부터는 예약을 받지 않음 (사전예약 종료). 계속 운영하려면 ''(빈 문자열)
   maxPerWeek: 2,              // 한 주(월~금) 최대 칸 수
   openWeekday: 3,             // 오픈 요일 (0=일, 1=월, 2=화, 3=수 ...)
   openTime: '08:00',          // 오픈 시각
@@ -93,6 +94,7 @@ function bookableDates_(now) {
     var wd = d.getUTCDay();
     if (wd === 0 || wd === 6) continue;
     if (ymd_(d) < ymd_(today)) continue;
+    if (CONFIG.closeFrom && ymd_(d) >= CONFIG.closeFrom) continue;
     out.push(d);
   }
   return out;
@@ -221,6 +223,7 @@ function getSchedule(sid, name) {
     rooms: CONFIG.rooms,
     blockMinutes: CONFIG.blockMinutes,
     notices: CONFIG.notices,
+    closeFrom: CONFIG.closeFrom,
     blocks: blocks_().filter(function (b) { return b.to >= first; }),
     maxPerWeek: CONFIG.maxPerWeek,
     releaseTime: CONFIG.releaseTime,
@@ -233,6 +236,7 @@ function clean_(s) { return String(s || '').replace(/\s+/g, ' ').trim(); }
 
 function book(room, date, time, sid, name, agreed) {
   sid = clean_(sid); name = clean_(name);
+  if (CONFIG.closeFrom && date >= CONFIG.closeFrom) return { ok: false, msg: '사전 예약이 종료되어 더 이상 예약할 수 없습니다.' };
   if (agreed !== true) return { ok: false, msg: '사용 주의사항에 동의(체크)해야 예약할 수 있습니다.' };
   if (!/^\d{4,8}$/.test(sid)) return { ok: false, msg: '학번은 숫자 4~8자리로 입력해 주세요.' };
   if (!name || name.length > 20) return { ok: false, msg: '이름을 입력해 주세요.' };
@@ -249,7 +253,8 @@ function book(room, date, time, sid, name, agreed) {
     if (wd === 0 || wd === 6) return { ok: false, msg: '평일만 예약할 수 있습니다.' };
     if (nowS < openStamp_(d)) return { ok: false, msg: '아직 예약이 열리지 않았습니다. (' + openStamp_(d).replace('T', ' ') + ' 오픈)' };
     if (date + 'T' + time <= nowS) return { ok: false, msg: '이미 지난 시간입니다.' };
-    if (date > ymd_(bookableDates_(now).slice(-1)[0])) return { ok: false, msg: '예약 가능한 기간이 아닙니다.' };
+    var lastDay = bookableDates_(now).slice(-1)[0];
+    if (!lastDay || date > ymd_(lastDay)) return { ok: false, msg: '예약 가능한 기간이 아닙니다.' };
 
     var blk = blockFor_(blocks_(), room, date, time);
     if (blk) return { ok: false, msg: '사용할 수 없는 시간입니다.' + (blk.reason ? ' (' + blk.reason + ')' : '') };
