@@ -21,6 +21,10 @@ var CONFIG = {
     4: ['12:00', '15:00'],
     5: ['12:00', '15:00']
   },
+  // 특정 날짜에만 추가로 여는 시간 (요일 기본 시간에 더해짐). 형식: '2026-12-22': ['15:00']
+  extraSlots: {
+    '2026-12-22': ['15:00']
+  },
   closeFrom: '2026-12-23',    // 이 날짜부터는 예약을 받지 않음 (사전예약 종료). 계속 운영하려면 ''(빈 문자열)
   maxPerWeek: 2,              // 한 주(월~금) 최대 칸 수
   openWeekday: 3,             // 오픈 요일 (0=일, 1=월, 2=화, 3=수 ...)
@@ -58,6 +62,14 @@ function doGet() {
     .setTitle('체육관·무용실 예약')
     .addMetaTag('viewport', 'width=device-width, initial-scale=1')
     .setXFrameOptionsMode(HtmlService.XFrameOptionsMode.ALLOWALL); // 구글 사이트 등에 삽입(embed)할 수 있게 허용
+}
+
+// 그 날짜에 예약 가능한 시간 목록 (요일 기본 + 날짜별 추가, 시간순)
+function slotsFor_(dateStr, dow) {
+  var base = (CONFIG.slotsByDow[dow] || []).slice();
+  var extra = (CONFIG.extraSlots && CONFIG.extraSlots[dateStr]) || [];
+  extra.forEach(function (t) { if (base.indexOf(t) < 0) base.push(t); });
+  return base.sort();
 }
 
 // ===== 시간 유틸 (한국시간 기준, 문자열 비교) =====
@@ -212,7 +224,7 @@ function getSchedule(sid, name) {
   var nowS = stamp_(now);
   var dates = bookableDates_(now).map(function (d) {
     var o = openStamp_(d);
-    return { date: ymd_(d), dow: d.getUTCDay(), open: nowS >= o, openAt: o, slots: CONFIG.slotsByDow[d.getUTCDay()] || [] };
+    return { date: ymd_(d), dow: d.getUTCDay(), open: nowS >= o, openAt: o, slots: slotsFor_(ymd_(d), d.getUTCDay()) };
   });
   var first = dates.length ? dates[0].date : '';
   var bookings = rows_().filter(function (b) { return b.date >= first; })
@@ -240,7 +252,7 @@ function book(room, date, time, sid, name, agreed) {
   if (agreed !== true) return { ok: false, msg: '사용 주의사항에 동의(체크)해야 예약할 수 있습니다.' };
   if (!/^\d{4,8}$/.test(sid)) return { ok: false, msg: '학번은 숫자 4~8자리로 입력해 주세요.' };
   if (!name || name.length > 20) return { ok: false, msg: '이름을 입력해 주세요.' };
-  if (CONFIG.rooms.indexOf(room) < 0 || (CONFIG.slotsByDow[new Date(date + 'T00:00:00Z').getUTCDay()] || []).indexOf(time) < 0) return { ok: false, msg: '잘못된 요청입니다.' };
+  if (CONFIG.rooms.indexOf(room) < 0 || slotsFor_(date, new Date(date + 'T00:00:00Z').getUTCDay()).indexOf(time) < 0) return { ok: false, msg: '잘못된 요청입니다.' };
 
   var lock = LockService.getScriptLock();
   lock.waitLock(20000);
